@@ -31,8 +31,11 @@ export type Thread = {
 
 export type ThreadMember = {
   id: string
+  workspaceId: string
   threadId: string
   userId: string
+  watermark: number
+  watermarkUpdatedAt: Date | null
   isDeleted: boolean
   insertedBy: string
   updatedBy: string
@@ -46,18 +49,57 @@ export type Watermark = {
   updatedAt: Date | null
 }
 
+export type ThreadMessageKind = 'user_message' | 'thread_invite' | 'thread_member_added'
+
+// `user_message` metadata is always empty. System messages carry the ids needed
+// to render them without parsing `content`.
+export type ThreadMessageMetadata = {
+  invitedUserId?: string
+  invitedByUserId?: string
+}
+
 export type ThreadMessage = {
   id: string
+  workspaceId: string
   version: number
   threadId: string
   userId: string
   content: string
   contentFormatVersion: number
+  kind: ThreadMessageKind
+  metadata: ThreadMessageMetadata
+  clientId: string | null
   sequenceNumber: number
   isDeleted: boolean
+  insertedBy: string | null
+  updatedBy: string | null
   insertedAt: Date
   updatedAt: Date
 }
+
+// A message the user has sent but the server has not acknowledged yet. Keyed by
+// the same client id that was sent, so the response and socket copies can
+// replace it.
+export type PendingThreadMessage = {
+  pending: true
+  clientId: string
+  threadId: string
+  userId: string
+  content: string
+  insertedAt: Date
+}
+
+export type DisplayMessage = ThreadMessage | PendingThreadMessage
+
+export type PostMessageRequest = {
+  content: string
+  clientId: string
+  inviteUserIds?: string[]
+}
+
+// The post response is the created message plus every message written by the
+// request (invitations precede the user message).
+export type PostMessageResponse = ThreadMessage & { messages: ThreadMessage[] }
 
 export type Zap = {
   id: string
@@ -115,7 +157,10 @@ export class ThreadSummary {
 
   setWatermark(watermark: Watermark): void {
     const old = this.watermark
-    if (!old || !old.updatedAt || old.updatedAt.getTime() < watermark.updatedAt!.getTime()) {
+    const oldTime = old?.updatedAt?.getTime() ?? -Infinity
+    const newTime = watermark.updatedAt?.getTime() ?? -Infinity
+
+    if (!old || newTime >= oldTime) {
       this.watermark = watermark
     }
   }

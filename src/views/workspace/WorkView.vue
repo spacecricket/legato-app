@@ -69,7 +69,7 @@
       v-else
       class="w-full flex-1 flex flex-col border rounded-3xl border-gray-200 p-1 m-1 mb-4 items-center align-top min-h-18"
     >
-      <ThreadMessageContainer :thread-id="selectedThreadId" />
+      <ThreadMessageContainer :thread-id="selectedThreadId" :member-ids="selectedThreadMemberIds" />
     </div>
 
   </div>
@@ -88,7 +88,6 @@ import type {
   Zap,
 } from '@/types/workspace'
 import { ThreadSummary } from '@/types/workspace'
-import type { Channel } from 'phoenix'
 import { apiFetch } from '@/api/client'
 import { useLocalStorage } from '@/composables/localStorage'
 import OldThreadCover from '@/components/workspace/OldThreadCover.vue'
@@ -202,52 +201,51 @@ function onThreadListScroll(event: Event) {
   }
 }
 
-let channel: Channel | null = null
+const unsubscribers: Array<() => void> = []
+
+// The socket payload carries the numeric watermark, so convert it: a member
+// added by an invite needs a watermark for the thread to count as active.
+function applyThreadMember(threadMember: ThreadMember) {
+  const threadSummary = getThreadSummary(threadMember.threadId)
+  threadSummary.setThreadMember(threadMember)
+  threadSummary.setWatermark({
+    threadId: threadMember.threadId,
+    sequenceNumber: threadMember.watermark,
+    updatedAt: threadMember.watermarkUpdatedAt ?? threadMember.updatedAt,
+  })
+}
 
 onMounted(async () => {
-  channel = socketStore.getChannel(`user:${socketStore.userId}`)
-
-  if (channel) {
-    channel.on('thread', (thread: Thread) => {
+  // Bind before joining so no event is missed between join and subscription.
+  unsubscribers.push(
+    socketStore.onUserEvent<Thread>('thread', (thread) => {
       getThreadSummary(thread.id).setThread(thread)
-    })
-
-    channel.on('inbound-zap', (zap: Zap) => {
+    }),
+    socketStore.onUserEvent<Zap>('inbound-zap', (zap) => {
       getThreadSummary(zap.threadId).setInboundZap(zap)
-    })
-
-    channel.on('thread-member', (threadMember: ThreadMember) => {
-      getThreadSummary(threadMember.threadId).setThreadMember(threadMember)
-    })
-
-    channel.on('watermark', (watermark: Watermark) => {
+    }),
+    socketStore.onUserEvent<ThreadMember>('thread-member', applyThreadMember),
+    socketStore.onUserEvent<Watermark>('watermark', (watermark) => {
       getThreadSummary(watermark.threadId).setWatermark(watermark)
-    })
-
-    channel.on('latest-thread-message', (threadMessage: ThreadMessage) => {
+    }),
+    socketStore.onUserEvent<ThreadMessage>('latest-thread-message', (threadMessage) => {
       getThreadSummary(threadMessage.threadId).setLatestMessage(threadMessage)
     })
+  )
 
-    channel.join()
-      .receive('ok', () => console.log('Attached to channel user.'))
-      .receive('error', (err) => console.error('Failed to attach:', err))
+  socketStore.joinUserChannel()
 
-    // get all active thread summaries
-    await fetchActiveThreadSummaries()
+  // get all active thread summaries
+  await fetchActiveThreadSummaries()
 
-    // get inactive thread summaries if the section is expanded
-    if (showInactiveThreads.value) {
-      await loadInactiveThreadSummaries()
-    }
-  } else {
-    console.error('socket has not been initialized yet')
+  // get inactive thread summaries if the section is expanded
+  if (showInactiveThreads.value) {
+    await loadInactiveThreadSummaries()
   }
 })
 
 onUnmounted(() => {
-  if (channel) {
-    channel.leave()
-  }
+  unsubscribers.forEach((unsubscribe) => unsubscribe())
 })
 
 watch(showInactiveThreads, (show) => {
@@ -278,6 +276,18 @@ function compareThreadSummaries(a: ThreadedThreadSummary, b: ThreadedThreadSumma
 function sortThreadSummaries(summaries: ThreadedThreadSummary[]): ThreadedThreadSummary[] {
   return [...summaries].sort(compareThreadSummaries)
 }
+
+const selectedThreadMemberIds = computed<string[]>(() => {
+  const threadId = selectedThreadId.value
+  if (!threadId) return []
+
+  const threadSummary = threadSummaryMap.get(threadId)
+  if (!threadSummary) return []
+
+  return Array.from(threadSummary.threadMembers.values())
+    .filter((member) => !member.isDeleted)
+    .map((member) => member.userId)
+})
 
 const activeThreadSummaries = computed(() =>
   sortThreadSummaries(

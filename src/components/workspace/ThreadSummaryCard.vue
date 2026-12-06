@@ -45,6 +45,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { ThreadSummary } from '@/types/workspace'
 import { formatTimestamp } from '@/lib/utils'
+import { renderPreview } from '@/lib/markdown'
 
 const socketStore = useSocketStore()
 const userStore = useUserStore()
@@ -80,16 +81,19 @@ const plusN = computed(() => members.value.length - avatars.value.length)
 const formattedTimestamp = computed(() => formatTimestamp(threadSummary.latestMessage?.updatedAt ?? threadSummary.thread!.updatedAt))
 
 const previewMessage = computed<string>(() => {
-
   const message = threadSummary.latestMessage
 
   if (!message) return ''
 
-  const { userId } = message
-  const user = userStore.user(userId)
+  // Strip markdown and mention tokens; a preview should read as plain text.
+  const preview = renderPreview(message.content)
 
-  if (!user) return ''
+  // System rows already read as a sentence, so no `@handle:` prefix.
+  if (message.kind !== 'user_message') return preview
 
-  return `@${user.handle}: ${message.content}`
+  const user = userStore.user(message.userId)
+  if (!user) return preview
+
+  return `@${user.handle}: ${preview}`
 })
 </script>

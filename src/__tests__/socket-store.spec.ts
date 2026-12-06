@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import type { Channel } from 'phoenix'
 import { useSocketStore } from '@/stores/socket'
+
+type TriggerableChannel = Channel & {
+  trigger: (event: string, payload: unknown) => void
+}
 
 vi.mock('@/api/client', () => ({
   apiFetch: vi.fn<(endpoint: string) => Promise<unknown>>((endpoint) => {
@@ -24,7 +29,10 @@ class FakeWebSocket {
   onmessage: ((event: unknown) => void) | null = null
   onclose: ((event: CloseEvent) => void) | null = null
 
-  constructor(readonly url: string, readonly protocols?: string[]) {
+  constructor(
+    readonly url: string,
+    readonly protocols?: string[],
+  ) {
     FakeWebSocket.instances.push(this)
   }
 
@@ -69,5 +77,57 @@ describe('useSocketStore', () => {
     expect(store.connectionState).toBe('connected')
     expect(store.isConnected).toBe(true)
     expect(store.workspaceSlug).toBe('acme')
+  })
+
+  async function connectStore() {
+    const store = useSocketStore()
+
+    const connected = store.connect('acme')
+    await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1))
+
+    const socket = FakeWebSocket.instances[0]
+    if (!socket) throw new Error('socket was not created')
+    socket.open()
+
+    await connected
+
+    return { store, socket }
+  }
+
+  it('joins the shared user channel exactly once', async () => {
+    const { store, socket } = await connectStore()
+
+    const channel = store.joinUserChannel()
+    expect(channel).not.toBeNull()
+    expect(store.joinUserChannel()).toBe(channel)
+
+    const joinFrames = socket.sent.filter((frame) => frame.includes('phx_join'))
+    expect(joinFrames).toHaveLength(1)
+  })
+
+  it('delivers user channel events and unsubscribes', async () => {
+    const { store } = await connectStore()
+
+    const channel = store.joinUserChannel() as TriggerableChannel | null
+    if (!channel) throw new Error('channel was not created')
+
+    const callback = vi.fn<(payload: unknown) => void>()
+    const unsubscribe = store.onUserEvent('thread-message', callback)
+
+    channel.trigger('thread-message', { id: 'm1' })
+    expect(callback).toHaveBeenCalledTimes(1)
+    expect(callback.mock.calls[0]?.[0]).toEqual({ id: 'm1' })
+
+    unsubscribe()
+    channel.trigger('thread-message', { id: 'm2' })
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it('does nothing before the socket connects', () => {
+    const store = useSocketStore()
+    const unsubscribe = store.onUserEvent('thread', vi.fn<(payload: unknown) => void>())
+
+    expect(store.joinUserChannel()).toBeNull()
+    expect(() => unsubscribe()).not.toThrow()
   })
 })

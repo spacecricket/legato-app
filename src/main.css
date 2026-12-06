@@ -122,3 +122,110 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Rendered message content. Keep in sync with src/lib/markdown.ts. */
+@layer components {
+  .md-content {
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
+
+  .md-content > :first-child {
+    margin-top: 0;
+  }
+
+  .md-content > :last-child {
+    margin-bottom: 0;
+  }
+
+  .md-content p {
+    margin-block: 0.25rem;
+  }
+
+  .md-content a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .md-content strong {
+    font-weight: 600;
+  }
+
+  .md-content em {
+    font-style: italic;
+  }
+
+  .md-content del {
+    text-decoration: line-through;
+  }
+
+  .md-content ul,
+  .md-content ol {
+    margin-block: 0.25rem;
+    padding-inline-start: 1.25rem;
+  }
+
+  .md-content ul {
+    list-style: disc;
+  }
+
+  .md-content ol {
+    list-style: decimal;
+  }
+
+  .md-content blockquote {
+    margin-block: 0.5rem;
+    padding-inline-start: 0.75rem;
+    border-inline-start: 2px solid var(--border);
+    color: var(--muted-foreground);
+  }
+
+  .md-content code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875em;
+    background: var(--muted);
+    border-radius: var(--radius-sm);
+    padding: 0.1em 0.3em;
+  }
+
+  .md-content pre {
+    margin-block: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    background: var(--muted);
+    border-radius: var(--radius-md);
+    overflow-x: auto;
+  }
+
+  .md-content pre code {
+    background: transparent;
+    padding: 0;
+    font-size: 0.8125rem;
+  }
+
+  .md-content img.md-image {
+    max-width: 100%;
+    border-radius: var(--radius-md);
+  }
+
+  .md-content .md-mention {
+    background: var(--accent);
+    color: var(--accent-foreground);
+    border-radius: 9999px;
+    padding: 0.05em 0.375em;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .md-content .md-embed {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin-block: 0.5rem;
+  }
+
+  .md-content .md-embed iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: var(--radius-md);
+  }
+}
