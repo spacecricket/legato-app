@@ -86,14 +86,6 @@ const previewMessage = computed<string>(() => {
   if (!message) return ''
 
   // Strip markdown and mention tokens; a preview should read as plain text.
-  const preview = renderPreview(message.content)
-
-  // System rows already read as a sentence, so no `@handle:` prefix.
-  if (message.kind !== 'user_message') return preview
-
-  const user = userStore.user(message.userId)
-  if (!user) return preview
-
-  return `@${user.handle}: ${preview}`
+  return renderPreview(message.content)
 })
 </script>
