@@ -80,7 +80,7 @@ function message(overrides: Partial<ThreadMessage> = {}): ThreadMessage {
     contentFormatVersion: 2,
     kind: 'user_message',
     metadata: {},
-    clientId: null,
+    idempotencyKey: null,
     sequenceNumber: 1,
     isDeleted: false,
     insertedBy: null,
@@ -162,7 +162,7 @@ describe('ThreadMessageContainer', () => {
     const options = postCall?.[1] as RequestInit | undefined
     const body = JSON.parse(String(options?.body))
     expect(body).toMatchObject({ content: 'hi there', inviteUserIds: ['joe'] })
-    expect(typeof body.clientId).toBe('string')
+    expect(typeof body.idempotencyKey).toBe('string')
   })
 
   it('asks the API to post to the workspace/thread in the URL', async () => {

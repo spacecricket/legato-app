@@ -46,7 +46,7 @@ const props = defineProps<{
 const socketStore = useSocketStore()
 
 const messageMap = reactive(new Map<string /* thread message id */, ThreadMessage>())
-const pendingMessages = reactive(new Map<string /* client id */, PendingThreadMessage>())
+const pendingMessages = reactive(new Map<string /* idempotency key */, PendingThreadMessage>())
 const composer = ref<InstanceType<typeof ThreadMessageComposer>>()
 
 const sending = ref(false)
@@ -83,7 +83,7 @@ function bySequence(a: ThreadMessage, b: ThreadMessage) {
 // thread message so the same card renders both.
 function asThreadMessage(message: PendingThreadMessage): ThreadMessage {
   return {
-    id: `${PENDING_ID_PREFIX}${message.clientId}`,
+    id: `${PENDING_ID_PREFIX}${message.idempotencyKey}`,
     workspaceId: '',
     version: 1,
     threadId: message.threadId,
@@ -92,7 +92,7 @@ function asThreadMessage(message: PendingThreadMessage): ThreadMessage {
     contentFormatVersion: 2,
     kind: 'user_message',
     metadata: {},
-    clientId: message.clientId,
+    idempotencyKey: message.idempotencyKey,
     sequenceNumber: Number.MAX_SAFE_INTEGER,
     isDeleted: false,
     insertedBy: null,
@@ -125,10 +125,11 @@ watch(
 
 // Server messages are authoritative and messages are not editable yet, so the
 // latest copy wins. This collapses the POST response and the socket broadcast
-// of the same message, and clears the optimistic copy through the client id.
+// of the same message, and clears the optimistic copy through the idempotency
+// key.
 function setMessage(message: ThreadMessage) {
   messageMap.set(message.id, message)
-  if (message.clientId) pendingMessages.delete(message.clientId)
+  if (message.idempotencyKey) pendingMessages.delete(message.idempotencyKey)
 }
 
 async function send(payload: { content: string; inviteUserIds: string[] }) {
@@ -136,11 +137,11 @@ async function send(payload: { content: string; inviteUserIds: string[] }) {
   const workspaceId = socketStore.workspaceId
   if (!userId || !workspaceId) return
 
-  const clientId = crypto.randomUUID()
+  const idempotencyKey = crypto.randomUUID()
 
-  pendingMessages.set(clientId, {
+  pendingMessages.set(idempotencyKey, {
     pending: true,
-    clientId,
+    idempotencyKey,
     threadId: props.threadId,
     userId,
     content: payload.content,
@@ -157,7 +158,7 @@ async function send(payload: { content: string; inviteUserIds: string[] }) {
         method: 'POST',
         body: JSON.stringify({
           content: payload.content,
-          clientId,
+          idempotencyKey,
           inviteUserIds: payload.inviteUserIds,
         } satisfies PostMessageRequest),
       },
@@ -165,10 +166,10 @@ async function send(payload: { content: string; inviteUserIds: string[] }) {
 
     // The response carries every message written by the post (invites first).
     response.messages.forEach(setMessage)
-    pendingMessages.delete(clientId)
+    pendingMessages.delete(idempotencyKey)
     composer.value?.reset()
   } catch (error) {
-    pendingMessages.delete(clientId)
+    pendingMessages.delete(idempotencyKey)
     sendError.value = error instanceof Error ? error.message : 'Could not send message'
   } finally {
     sending.value = false

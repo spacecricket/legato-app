@@ -49,7 +49,7 @@ function message(overrides: Partial<ThreadMessage> = {}): ThreadMessage {
     contentFormatVersion: 2,
     kind: 'thread_invite',
     metadata: { invitedUserId: 'invitee', invitedByUserId: 'inviter' },
-    clientId: null,
+    idempotencyKey: null,
     sequenceNumber: 1,
     isDeleted: false,
     insertedBy: 'inviter',

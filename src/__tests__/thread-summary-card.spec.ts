@@ -65,7 +65,7 @@ function message(overrides: Partial<ThreadMessage> = {}): ThreadMessage {
     contentFormatVersion: 2,
     kind: 'user_message',
     metadata: {},
-    clientId: null,
+    idempotencyKey: null,
     sequenceNumber: 1,
     isDeleted: false,
     insertedBy: 'other',

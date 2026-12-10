@@ -68,7 +68,7 @@ export type ThreadMessage = {
   contentFormatVersion: number
   kind: ThreadMessageKind
   metadata: ThreadMessageMetadata
-  clientId: string | null
+  idempotencyKey: string | null
   sequenceNumber: number
   isDeleted: boolean
   insertedBy: string | null
@@ -78,11 +78,11 @@ export type ThreadMessage = {
 }
 
 // A message the user has sent but the server has not acknowledged yet. Keyed by
-// the same client id that was sent, so the response and socket copies can
+// the same idempotency key that was sent, so the response and socket copies can
 // replace it.
 export type PendingThreadMessage = {
   pending: true
-  clientId: string
+  idempotencyKey: string
   threadId: string
   userId: string
   content: string
@@ -93,7 +93,7 @@ export type DisplayMessage = ThreadMessage | PendingThreadMessage
 
 export type PostMessageRequest = {
   content: string
-  clientId: string
+  idempotencyKey: string
   inviteUserIds?: string[]
 }
 
