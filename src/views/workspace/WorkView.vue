@@ -1,7 +1,6 @@
 <template>
   <!-- Inner Wrapper: must fill remaining space and allow shrinking -->
   <div class="w-full max-w-5xl flex-1 min-h-0 flex flex-col items-center">
-
     <WorkToolbar
       :is-thread-selected="selectedThreadId !== undefined"
       @back="selectedThreadId = undefined"
@@ -13,38 +12,34 @@
       @scroll="onThreadListScroll"
     >
       <div v-if="!selectedThreadId" class="group">
-         <div
-           v-if="threadSummariesLoaded && activeThreadSummaries.length === 0"
-           class="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center"
-           role="status"
-         >
-           <div
-             class="flex size-16 items-center justify-center rounded-full text-emerald-500"
-           >
-             <ThumbsUp class="size-8" aria-hidden="true" />
-           </div>
-           <div>
-             <p class="text-lg font-semibold text-neutral-800">All's quiet on the work front</p>
-             <p class="mt-1 text-sm text-neutral-500">
-               No active threads right now. Enjoy the calm.
-             </p>
-           </div>
-         </div>
+        <div
+          v-if="threadSummariesLoaded && activeThreadSummaries.length === 0"
+          class="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center"
+          role="status"
+        >
+          <div class="flex size-16 items-center justify-center rounded-full text-emerald-500">
+            <ThumbsUp class="size-8" aria-hidden="true" />
+          </div>
+          <div>
+            <p class="text-lg font-semibold text-neutral-800">All's quiet on the work front</p>
+            <p class="mt-1 text-sm text-neutral-500">
+              No active threads right now. Enjoy the calm.
+            </p>
+          </div>
+        </div>
         <ThreadSummaryCard
           v-for="threadSummary in activeThreadSummaries"
           :key="threadSummary.thread.id"
           :thread-summary="threadSummary"
           @click.stop="selectedThreadId = threadSummary.thread.id"
-          class="cursor-pointer "
+          class="cursor-pointer"
         />
         <section
           v-if="showInactiveThreads"
           class="mt-2 pt-2 rounded-2xl bg-gray-100"
           aria-label="Inactive threads"
         >
-          <div class="px-3 pb-1 pt-1 text-sm font-semibold text-gray-500">
-            Inactive
-          </div>
+          <div class="px-3 pb-1 pt-1 text-sm font-semibold text-gray-500">Inactive</div>
           <ThreadSummaryCard
             v-for="threadSummary in inactiveThreadSummaries"
             :key="threadSummary.thread.id"
@@ -54,24 +49,17 @@
           />
         </section>
       </div>
-      <ThreadSummaryCard
-        v-else
-        :thread-summary="threadSummaryMap.get(selectedThreadId)!"
-      />
+      <ThreadSummaryCard v-else :thread-summary="threadSummaryMap.get(selectedThreadId)!" />
     </div>
 
     <!-- Blanket: always pinned to the bottom -->
-    <OldThreadCover
-      v-if="!selectedThreadId"
-      v-model:show-inactive-threads="showInactiveThreads"
-    />
+    <OldThreadCover v-if="!selectedThreadId" v-model:show-inactive-threads="showInactiveThreads" />
     <div
       v-else
       class="w-full flex-1 flex flex-col border rounded-3xl border-gray-200 p-1 m-1 mb-4 items-center align-top min-h-18"
     >
       <ThreadMessageContainer :thread-id="selectedThreadId" :member-ids="selectedThreadMemberIds" />
     </div>
-
   </div>
 </template>
 
@@ -101,9 +89,12 @@ const threadSummariesLoaded = ref(false)
 
 const INACTIVE_TARGET = 50
 const MAX_AUTO_PAGES = 10
+const LOAD_MORE_THRESHOLD_PX = 200
 
-const { data: showInactiveThreadsData, setData: persistShowInactiveThreads } =
-  useLocalStorage('showInactiveThreads', false)
+const { data: showInactiveThreadsData, setData: persistShowInactiveThreads } = useLocalStorage(
+  'showInactiveThreads',
+  false,
+)
 
 const showInactiveThreads = computed<boolean>({
   get: () => showInactiveThreadsData.value,
@@ -135,7 +126,7 @@ function mergeThreadSummary(raw: ThreadSummaryResponse) {
 
 async function fetchActiveThreadSummaries() {
   const { threadSummaries } = await apiFetch<{ threadSummaries: ThreadSummaryResponse[] }>(
-    `/api/workspaces/${socketStore.workspaceId}/users/${socketStore.userId}/active-thread-summaries`
+    `/api/workspaces/${socketStore.workspaceId}/users/${socketStore.userId}/active-thread-summaries`,
   )
   threadSummaries.forEach(mergeThreadSummary)
   threadSummariesLoaded.value = true
@@ -150,7 +141,7 @@ async function fetchInactiveThreadSummariesPage(cursor: string | null) {
     threadSummaries: ThreadSummaryResponse[]
     nextCursor: string | null
   }>(
-    `/api/workspaces/${socketStore.workspaceId}/users/${socketStore.userId}/thread-summaries${query ? `?${query}` : ''}`
+    `/api/workspaces/${socketStore.workspaceId}/users/${socketStore.userId}/thread-summaries${query ? `?${query}` : ''}`,
   )
 
   threadSummaries.forEach(mergeThreadSummary)
@@ -196,7 +187,8 @@ function onThreadListScroll(event: Event) {
   if (!showInactiveThreads.value) return
 
   const target = event.target as HTMLElement
-  if (target.scrollHeight - target.scrollTop - target.clientHeight < 200) {
+  const distanceFromBottom = target.scrollHeight - target.scrollTop - target.clientHeight
+  if (distanceFromBottom < LOAD_MORE_THRESHOLD_PX) {
     loadMoreInactiveThreadSummaries()
   }
 }
@@ -230,7 +222,7 @@ onMounted(async () => {
     }),
     socketStore.onUserEvent<ThreadMessage>('latest-thread-message', (threadMessage) => {
       getThreadSummary(threadMessage.threadId).setLatestMessage(threadMessage)
-    })
+    }),
   )
 
   socketStore.joinUserChannel()
@@ -289,209 +281,19 @@ const selectedThreadMemberIds = computed<string[]>(() => {
     .map((member) => member.userId)
 })
 
-const activeThreadSummaries = computed(() =>
-  sortThreadSummaries(
+function summarizedThreads(
+  predicate: (threadSummary: ThreadSummary) => boolean,
+): ThreadedThreadSummary[] {
+  return sortThreadSummaries(
     Array.from(threadSummaryMap.values()).filter(
       (threadSummary): threadSummary is ThreadedThreadSummary =>
-        threadSummary.thread !== null && threadIsActive(threadSummary)
-    )
+        threadSummary.thread !== null && predicate(threadSummary),
+    ),
   )
-)
+}
 
+const activeThreadSummaries = computed(() => summarizedThreads(threadIsActive))
 const inactiveThreadSummaries = computed(() =>
-  sortThreadSummaries(
-    Array.from(threadSummaryMap.values()).filter(
-      (threadSummary): threadSummary is ThreadedThreadSummary =>
-        threadSummary.thread !== null && !threadIsActive(threadSummary)
-    )
-  )
+  summarizedThreads((summary) => !threadIsActive(summary)),
 )
-/*
-
-GET /api/workspaces/{id}/users/{me}/thread-summaries?since=...&count=50 // all
-track min and max updatedAt.
-
-GET /api/workspaces/{id}/users/{me}/thread-summaries?pending-action=true
-get all where lms < message count, and where exists unacked inbound zap
-
-on socket reconnect, we want any updates we might have missed
-GET /api/workspaces/{id}/users/{me}/thread-summaries?since=threadSummariesLastupdatedAt
-GET /api/workspaces/{id}/users/{me}/last-message-seen?since=lastMessageSeenLastupdatedAt
-GET /api/workspaces/{id}/users/{me}/zaps?since=zapsLastupdatedAt
- */
-
-// const zappedThreads = computed<ThreadSummary[]>(() => {
-//   return [
-//     {
-//       id: 'a',
-//       name: 'Magdalena Bay',
-//       participants: [
-//         'd594f5fa-79fc-47f4-8b88-cadf237b654c',
-//         '16c277ee-2214-454b-9f00-5df36281bfc6',
-//         '97593e9c-1ee3-4871-9ef0-bf667324aedf'
-//       ],
-//       isPrivate: false,
-//       messageCount: 10,
-//       lastSeenMessageSequenceNumber: 10,
-//       latestMessage: {
-//         id: 'string',
-//         from: '16c277ee-2214-454b-9f00-5df36281bfc6',
-//         contents: 'has it been done?',
-//         sequenceNumber: 10,
-//         isDeleted: false,
-//         createdAt: new Date(),
-//         updatedAt: new Date()
-//       },
-//       zaps: [],
-//       updatedAt: new Date()
-//     },
-//     {
-//       id: 'b',
-//       name: 'Straus Chocolate Milk',
-//       participants: [
-//         'd594f5fa-79fc-47f4-8b88-cadf237b654c',
-//         '97593e9c-1ee3-4871-9ef0-bf667324aedf'
-//       ],
-//       isPrivate: false,
-//       messageCount: 10,
-//       lastSeenMessageSequenceNumber: 10,
-//       latestMessage: {
-//         id: 'string',
-//         from: '16c277ee-2214-454b-9f00-5df36281bfc6',
-//         contents: 'has it been done?',
-//         sequenceNumber: 10,
-//         isDeleted: false,
-//         createdAt: new Date(),
-//         updatedAt: new Date()
-//       },
-//       zaps: [],
-//       updatedAt: new Date()
-//     },
-//   ]
-// })
-
-// const oldThreads = computed<ThreadSummary[]>(() => {
-//   return [
-//     {
-//       id: 'x',
-//       name: 'Christmas Tree',
-//       participants: [
-//         'd594f5fa-79fc-47f4-8b88-cadf237b654c',
-//         '16c277ee-2214-454b-9f00-5df36281bfc6',
-//         '97593e9c-1ee3-4871-9ef0-bf667324aedf'
-//       ],
-//       isPrivate: false,
-//       messageCount: 10,
-//       lastSeenMessageSequenceNumber: 10,
-//       latestMessage: {
-//         id: 'string',
-//         from: '16c277ee-2214-454b-9f00-5df36281bfc6',
-//         contents: 'has it been done?',
-//         sequenceNumber: 10,
-//         isDeleted: false,
-//         createdAt: new Date(),
-//         updatedAt: new Date()
-//       },
-//       zaps: [],
-//       updatedAt: new Date()
-//     },
-//     {
-//       id: 'y',
-//       name: 'Yellow Submarine',
-//       participants: [
-//         'd594f5fa-79fc-47f4-8b88-cadf237b654c',
-//         '97593e9c-1ee3-4871-9ef0-bf667324aedf'
-//       ],
-//       isPrivate: false,
-//       messageCount: 10,
-//       lastSeenMessageSequenceNumber: 10,
-//       latestMessage: {
-//         id: 'string',
-//         from: '16c277ee-2214-454b-9f00-5df36281bfc6',
-//         contents: 'has it been done?',
-//         sequenceNumber: 10,
-//         isDeleted: false,
-//         createdAt: new Date(),
-//         updatedAt: new Date()
-//       },
-//       zaps: [],
-//       updatedAt: new Date()
-//     },
-//   ]
-// })
-
-// const newThreads = computed<ThreadSummary[]>(() => {
-//   return [
-//     {
-//       id: 'c',
-//       name: 'Saturdays',
-//       participants: [
-//         'd594f5fa-79fc-47f4-8b88-cadf237b654c',
-//         '16c277ee-2214-454b-9f00-5df36281bfc6',
-//       ],
-//       isPrivate: false,
-//       messageCount: 10,
-//       lastSeenMessageSequenceNumber: 10,
-//       latestMessage: {
-//         id: 'string',
-//         from: '16c277ee-2214-454b-9f00-5df36281bfc6',
-//         contents: 'has it been done?',
-//         sequenceNumber: 10,
-//         isDeleted: false,
-//         createdAt: new Date(),
-//         updatedAt: new Date()
-//       },
-//       zaps: [],
-//       updatedAt: new Date()
-//     },
-//     {
-//       id: 'd',
-//       name: 'Straus Dutch Chocolate Ice Cream',
-//       participants: [
-//         'd594f5fa-79fc-47f4-8b88-cadf237b654c',
-//         '97593e9c-1ee3-4871-9ef0-bf667324aedf'
-//       ],
-//       isPrivate: false,
-//       messageCount: 10,
-//       lastSeenMessageSequenceNumber: 10,
-//       latestMessage: {
-//         id: 'string',
-//         from: '16c277ee-2214-454b-9f00-5df36281bfc6',
-//         contents: 'has it been done?',
-//         sequenceNumber: 10,
-//         isDeleted: false,
-//         createdAt: new Date(),
-//         updatedAt: new Date()
-//       },
-//       zaps: [],
-//       updatedAt: new Date()
-//     },
-//     {
-//       id: 'e',
-//       name: 'Tournament Prep',
-//       participants: [
-//         'd594f5fa-79fc-47f4-8b88-cadf237b654c',
-//         '16c277ee-2214-454b-9f00-5df36281bfc6',
-//         '97593e9c-1ee3-4871-9ef0-bf667324aedf'
-//       ],
-//       isPrivate: false,
-//       messageCount: 10,
-//       lastSeenMessageSequenceNumber: 10,
-//       latestMessage: {
-//         id: 'string',
-//         from: '16c277ee-2214-454b-9f00-5df36281bfc6',
-//         contents: 'has it been done?',
-//         sequenceNumber: 10,
-//         isDeleted: false,
-//         createdAt: new Date(),
-//         updatedAt: new Date()
-//       },
-//       zaps: [],
-//       updatedAt: new Date()
-//     },
-//   ]
-// })
-
-// const zappedAndNewThreadSummaries = computed<ThreadSummary[]>(() => zappedThreads.value.concat(newThreads.value))
-
 </script>

@@ -44,38 +44,34 @@ export const useSocketStore = defineStore('socket', () => {
     useWorkspaceStore()
 
     const socketUrl = import.meta.env.VITE_PHOENIX_SOCKET_URL
-    socket.value = new Socket(socketUrl, { params: { token } })
+    const newSocket = new Socket(socketUrl, { params: { token } })
+    socket.value = newSocket
 
     // Allows the caller to act upon success/failure
-    return new Promise((resolve, reject) => {
-      if (!socket.value) {
-        reject('error - socket ref not initialized')
-      } else {
-        socket.value.onOpen(() => {
-          connectionState.value = 'connected'
-          workspaceSlug.value = workspaceSlug_
-          workspaceId.value = workspaceId_
-          userId.value = userId_
-          console.log('socket connected')
-          resolve()
-        })
+    return new Promise<void>((resolve, reject) => {
+      newSocket.onOpen(() => {
+        connectionState.value = 'connected'
+        workspaceSlug.value = workspaceSlug_
+        workspaceId.value = workspaceId_
+        userId.value = userId_
+        resolve()
+      })
 
-        socket.value.onClose(() => {
-          connectionState.value = 'disconnected'
-          workspaceSlug.value = undefined
-          workspaceId.value = undefined
-          userId.value = undefined
-          userChannel.value = undefined
-          joinedUserChannel.value = undefined
-          console.log('socket connection closed')
-          reject('error')
-        })
+      newSocket.onClose(() => {
+        connectionState.value = 'disconnected'
+        workspaceSlug.value = undefined
+        workspaceId.value = undefined
+        userId.value = undefined
+        userChannel.value = undefined
+        joinedUserChannel.value = undefined
+        reject(new Error('Socket closed before it connected'))
+      })
 
-        socket.value.onError(() => {
-          connectionState.value = 'connecting'
-        })
-        socket.value.connect()
-      }
+      newSocket.onError(() => {
+        connectionState.value = 'connecting'
+      })
+
+      newSocket.connect()
     })
   }
 
@@ -101,7 +97,6 @@ export const useSocketStore = defineStore('socket', () => {
 
     channel
       .join()
-      .receive('ok', () => console.log('Attached to channel user.'))
       .receive('error', (reason) => {
         console.error('Failed to attach to user channel:', reason)
         if (joinedUserChannel.value === channel) joinedUserChannel.value = undefined

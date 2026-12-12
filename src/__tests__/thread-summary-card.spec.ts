@@ -99,12 +99,13 @@ describe('ThreadSummaryCard', () => {
     const latest = message({ content: 'hey @[Joe Smith](user:joe) **bold**' })
     const wrapper = mount(ThreadSummaryCard, { props: { threadSummary: summaryWith(latest) } })
 
-    expect(wrapper.text()).toContain('@other: hey @Joe Smith bold')
+    expect(wrapper.text()).toContain('hey @Joe Smith bold')
+    expect(wrapper.text()).not.toContain('@other:')
     expect(wrapper.text()).not.toContain('@[Joe Smith]')
     expect(wrapper.text()).not.toContain('**')
   })
 
-  it('renders system messages without the author prefix', () => {
+  it('renders system messages without a user prefix', () => {
     const latest = message({
       kind: 'thread_invite',
       metadata: { invitedUserId: 'joe', invitedByUserId: 'other' },

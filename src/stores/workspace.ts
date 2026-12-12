@@ -3,13 +3,7 @@ import { defineStore, storeToRefs } from 'pinia'
 import { useSocketStore } from '@/stores/socket'
 import { apiFetch } from '@/api/client'
 import type { Workspace } from '@/types/workspace'
-
-function isOverADayOld(date: Date): boolean {
-  const oneDayInMs = 24 * 60 * 60 * 1000; // 86,400,000 ms
-  const timeDifference = Date.now() - date.getTime()
-
-  return timeDifference > oneDayInMs
-}
+import { isOverADayOld } from '@/lib/utils'
 
 export const useWorkspaceStore = defineStore('workspace', () => {
   const { workspaceId } = storeToRefs(useSocketStore())
@@ -18,17 +12,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const fetchedAt = ref<Date>()
 
   watch(workspaceId, async (updatedWorkspaceId) => {
-    if (updatedWorkspaceId) {
-      if (
-        !workspace.value
-        || workspace.value.id !== updatedWorkspaceId
-        || !fetchedAt.value
-        || isOverADayOld(fetchedAt.value)
-      ) {
-        workspace.value = await apiFetch<Workspace>(`/api/workspaces/${updatedWorkspaceId}`)
-        fetchedAt.value = new Date()
-      }
-    }
+    if (!updatedWorkspaceId) return
+
+    const isSameWorkspace = workspace.value?.id === updatedWorkspaceId
+    const isFresh = fetchedAt.value !== undefined && !isOverADayOld(fetchedAt.value)
+    if (isSameWorkspace && isFresh) return
+
+    workspace.value = await apiFetch<Workspace>(`/api/workspaces/${updatedWorkspaceId}`)
+    fetchedAt.value = new Date()
   })
 
   return {
