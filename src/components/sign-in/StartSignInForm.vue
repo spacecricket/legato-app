@@ -10,9 +10,7 @@ StartSignInForm is responsible for:
     <Card class="w-full sm:max-w-md">
       <CardHeader>
         <CardTitle>Sign in to your workspace</CardTitle>
-        <CardDescription>
-          Enter your workspace email address.
-        </CardDescription>
+        <CardDescription> Enter your workspace email address. </CardDescription>
       </CardHeader>
       <CardContent>
         <form id="start-sign-in-form" @submit="onSubmit">
@@ -20,9 +18,7 @@ StartSignInForm is responsible for:
             <!-- Email Input -->
             <VeeField v-slot="{ field, errors }" name="email">
               <Field :data-invalid="!!errors.length">
-                <FieldLabel for="verification-email">
-                  Email Address
-                </FieldLabel>
+                <FieldLabel for="verification-email"> Email Address </FieldLabel>
                 <Input
                   id="verification-email"
                   v-bind="field"
@@ -39,18 +35,13 @@ StartSignInForm is responsible for:
       </CardContent>
       <CardFooter>
         <Field orientation="horizontal">
-          <Button type="button" variant="outline" @click="resetForm">
-            Reset
-          </Button>
-          <Button type="submit" form="start-sign-in-form">
-            Sign in
-          </Button>
+          <Button type="button" variant="outline" @click="resetForm"> Reset </Button>
+          <Button type="submit" form="start-sign-in-form"> Sign in </Button>
         </Field>
         <FieldError v-if="errorMessage" :errors="[errorMessage]" />
       </CardFooter>
     </Card>
   </div>
-
 </template>
 
 <script setup lang="ts">
@@ -68,12 +59,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
 import type { SignInResponse } from '@/types/sign_in'
@@ -84,27 +70,27 @@ const emit = defineEmits<{
   success: [
     payload: {
       workspaceSlug: string
-    }
-  ],
+    },
+  ]
   verify: [
     payload: {
       email: string
-    }
+    },
   ]
 }>()
 const errorMessage = ref('')
 
 const validationSchema = toTypedSchema(
   z.object({
-    email: z.email('Please enter a valid email address.')
-  })
+    email: z.email('Please enter a valid email address.'),
+  }),
 )
 
 const { handleSubmit, resetForm } = useForm({
   validationSchema,
   initialValues: {
-    email: initialEmail
-  }
+    email: initialEmail,
+  },
 })
 
 const onSubmit = handleSubmit(async (data) => {
@@ -112,24 +98,23 @@ const onSubmit = handleSubmit(async (data) => {
 
   try {
     const { status, workspaceSlug, error } = await apiFetch<SignInResponse>('/api/sign-in/start', {
-        method: 'POST',
-        body: JSON.stringify({ email: data.email })
+      method: 'POST',
+      body: JSON.stringify({ email: data.email }),
     })
 
     switch (status) {
       case 'signed-in':
         emit('success', { workspaceSlug: workspaceSlug! })
-        break;
+        break
 
       case 'pending-verification':
         emit('verify', { email: data.email })
-        break;
+        break
 
       case 'error':
         errorMessage.value = error!
-        break;
+        break
     }
-
   } catch (e) {
     console.error(e)
     errorMessage.value = 'Something went wrong. Please try again.'

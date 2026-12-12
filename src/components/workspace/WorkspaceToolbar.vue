@@ -11,10 +11,12 @@
         <button>
           <Avatar class="size-12">
             <AvatarImage :src="workspace.logoUrl ?? ''" />
-            <AvatarFallback>{{workspace.name[0]}}</AvatarFallback>
+            <AvatarFallback>{{ workspace.name[0] }}</AvatarFallback>
           </Avatar>
           <!-- Hover Spanner Badge -->
-          <span class="absolute -bottom-1 -right-1 flex h-5 w-5 scale-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-all duration-200 ease-in-out group-hover:scale-100">
+          <span
+            class="absolute -bottom-1 -right-1 flex h-5 w-5 scale-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-all duration-200 ease-in-out group-hover:scale-100"
+          >
             <Wrench class="h-3 w-3" />
           </span>
         </button>
@@ -28,7 +30,7 @@
       <div class="flex flex-row justify-center items-center gap-1.5">
         <img class="logo-icon" src="@/assets/logo-chat.svg" alt="legato logo" />
         <span class="logo-text">legato</span>
-        <span class="view-name-badge">{{view}}</span>
+        <span class="view-name-badge">{{ view }}</span>
       </div>
     </div>
     <div id="right-section" class="w-40 p-3 flex justify-end items-center gap-2">
@@ -46,10 +48,12 @@
           <!-- Avatar Wrapper -->
           <Avatar class="size-12">
             <AvatarImage :src="me.avatarUrl" />
-            <AvatarFallback>{{`@${me.handle[0]}`}}</AvatarFallback>
+            <AvatarFallback>{{ `@${me.handle[0]}` }}</AvatarFallback>
           </Avatar>
           <!-- Hover Spanner Badge -->
-          <span class="absolute -bottom-1 -right-1 flex h-5 w-5 scale-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-all duration-200 ease-in-out group-hover:scale-100">
+          <span
+            class="absolute -bottom-1 -right-1 flex h-5 w-5 scale-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-all duration-200 ease-in-out group-hover:scale-100"
+          >
             <Wrench class="h-3 w-3" />
           </span>
         </button>
@@ -103,5 +107,4 @@ const view = computed(() => route.name)
   user-select: none;
   cursor: default;
 }
-
 </style>

@@ -1,4 +1,9 @@
-import { createRouter, createWebHistory, type RouteRecordRaw, type RouteLocationNormalized } from 'vue-router'
+import {
+  createRouter,
+  createWebHistory,
+  type RouteRecordRaw,
+  type RouteLocationNormalized,
+} from 'vue-router'
 import { useSocketStore } from '@/stores/socket'
 import HomeView from '@/views/HomeView.vue'
 
@@ -6,12 +11,12 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: '/',
     name: 'home',
-    component: HomeView
+    component: HomeView,
   },
   {
     path: '/sign-in',
     name: 'sign-in',
-    component: () => import('@/views/SignInView.vue')
+    component: () => import('@/views/SignInView.vue'),
   },
   {
     path: '/:workspaceSlug',
@@ -21,10 +26,10 @@ const routes: Array<RouteRecordRaw> = [
       {
         path: '',
         name: 'work',
-        component: () => import('@/views/workspace/WorkView.vue')
-      }
-    ]
-  }
+        component: () => import('@/views/workspace/WorkView.vue'),
+      },
+    ],
+  },
 ]
 
 async function workspaceGuard(to: RouteLocationNormalized) {
@@ -41,7 +46,7 @@ async function workspaceGuard(to: RouteLocationNormalized) {
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes
+  routes,
 })
 
 export default router

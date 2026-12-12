@@ -13,9 +13,7 @@
             <!-- 6-Digit Code Input -->
             <VeeField v-slot="{ field, errors }" name="code">
               <Field :data-invalid="!!errors.length">
-                <FieldLabel for="verification-code">
-                  Verification Code
-                </FieldLabel>
+                <FieldLabel for="verification-code"> Verification Code </FieldLabel>
                 <Input
                   id="verification-code"
                   v-bind="field"
@@ -35,18 +33,13 @@
       </CardContent>
       <CardFooter>
         <Field orientation="horizontal">
-          <Button type="button" variant="outline" @click="handleRestart">
-            Start Over
-          </Button>
-          <Button type="submit" form="verify-sign-in-form">
-            Verify
-          </Button>
+          <Button type="button" variant="outline" @click="handleRestart"> Start Over </Button>
+          <Button type="submit" form="verify-sign-in-form"> Verify </Button>
         </Field>
         <FieldError v-if="errorMessage" :errors="[errorMessage]" />
       </CardFooter>
     </Card>
   </div>
-
 </template>
 
 <script setup lang="ts">
@@ -65,21 +58,16 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
 const { email } = defineProps<{ email: string }>()
 const emit = defineEmits<{
   success: [
     payload: {
-      workspaceSlug: string;
-    }
-  ],
+      workspaceSlug: string
+    },
+  ]
   restart: []
 }>()
 const errorMessage = ref('')
@@ -89,7 +77,7 @@ onBeforeMount(() => {
   // Formats to "11:01 AM" (or 24-hour equivalent depending on locale)
   deadline.value = t.toLocaleTimeString('en-US', {
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
   })
 })
 
@@ -99,36 +87,36 @@ const validationSchema = toTypedSchema(
       .string()
       .min(1, 'Verification code is required.')
       .regex(/^\d{6}$/, 'Verification code must be exactly 6 digits.'),
-  })
+  }),
 )
 
 const { handleSubmit } = useForm({
   validationSchema,
   initialValues: {
-    code: ''
-  }
+    code: '',
+  },
 })
 
 const onSubmit = handleSubmit(async (data) => {
   errorMessage.value = ''
 
   try {
-      const { status, workspaceSlug, error } = await apiFetch<SignInResponse>('/api/sign-in/verify', {
-          method: 'POST',
-          body: JSON.stringify({ email, code: data.code })
-      })
+    const { status, workspaceSlug, error } = await apiFetch<SignInResponse>('/api/sign-in/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, code: data.code }),
+    })
 
-      switch (status) {
-        case 'signed-in':
-          emit('success', { workspaceSlug: workspaceSlug! })
-          break;
+    switch (status) {
+      case 'signed-in':
+        emit('success', { workspaceSlug: workspaceSlug! })
+        break
 
-        case 'error':
-          errorMessage.value = error!
-          break;
-      }
+      case 'error':
+        errorMessage.value = error!
+        break
+    }
   } catch {
-      errorMessage.value = 'Something went wrong. Please try again.'
+    errorMessage.value = 'Something went wrong. Please try again.'
   }
 })
 
