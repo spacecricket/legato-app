@@ -36,14 +36,17 @@
         />
         <section
           v-if="showInactiveThreads"
-          class="mt-2 pt-2 rounded-2xl bg-gray-100"
+          class="mt-3 border-t border-dashed border-neutral-200 pt-3"
           aria-label="Inactive threads"
         >
-          <div class="px-3 pb-1 pt-1 text-sm font-semibold text-gray-500">Inactive</div>
+          <div class="px-3 pb-2">
+            <Badge variant="secondary" class="font-medium text-neutral-500">Inactive</Badge>
+          </div>
           <ThreadSummaryCard
             v-for="threadSummary in inactiveThreadSummaries"
             :key="threadSummary.thread.id"
             :thread-summary="threadSummary"
+            muted
             @click.stop="selectedThreadId = threadSummary.thread.id"
             class="cursor-pointer"
           />
@@ -78,6 +81,7 @@ import type {
 import { ThreadSummary } from '@/types/workspace'
 import { apiFetch } from '@/api/client'
 import { useLocalStorage } from '@/composables/localStorage'
+import { Badge } from '@/components/ui/badge'
 import OldThreadCover from '@/components/workspace/OldThreadCover.vue'
 import WorkToolbar from '@/components/workspace/WorkToolbar.vue'
 import ThreadSummaryCard from '@/components/workspace/ThreadSummaryCard.vue'

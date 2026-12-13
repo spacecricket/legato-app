@@ -3,6 +3,7 @@
     <div class="flex gap-0.5 min-w-44 items-center">
       <div
         class="*:data-[slot=avatar]:ring-background flex -space-x-2 *:data-[slot=avatar]:ring-2 pl-2"
+        :class="{ 'grayscale opacity-70': muted }"
       >
         <Avatar v-for="avatar in avatars" :key="avatar.handle" class="size-12">
           <AvatarImage :src="avatar.avatarUrl ?? ''" :alt="`@${avatar.handle}`" />
@@ -21,9 +22,14 @@
             {{ thread.name }}
           </div>
         </div>
-        <div class="text-sm shrink-0 pr-2">{{ formattedTimestamp }}</div>
+        <div class="text-sm shrink-0 pr-2" :class="{ 'text-neutral-400': muted }">
+          {{ formattedTimestamp }}
+        </div>
       </div>
-      <div class="text-ellipsis overflow-hidden text-nowrap text-neutral-700">
+      <div
+        class="text-ellipsis overflow-hidden text-nowrap"
+        :class="muted ? 'text-neutral-500' : 'text-neutral-700'"
+      >
         {{ previewMessage }}
       </div>
     </div>
@@ -43,7 +49,11 @@ import { renderPreview } from '@/lib/markdown'
 
 const socketStore = useSocketStore()
 const userStore = useUserStore()
-const { threadSummary } = defineProps<{ threadSummary: ThreadSummary }>()
+const { threadSummary, muted = false } = defineProps<{
+  threadSummary: ThreadSummary
+  /** Visually de-emphasize the card for inactive/archived threads. */
+  muted?: boolean
+}>()
 
 type AvatarInfo = {
   avatarUrl: string
