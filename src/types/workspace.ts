@@ -101,6 +101,17 @@ export type PostMessageRequest = {
 // request (invitations precede the user message).
 export type PostMessageResponse = ThreadMessage & { messages: ThreadMessage[] }
 
+// A page returned by GET thread messages. The sequence numbers let the client
+// page in either direction and anchor the first render on the last-read message.
+export type GetMessagesResponse = {
+  messages: ThreadMessage[]
+  lastReadSequenceNumber: number | null
+  oldestSequenceNumber: number | null
+  newestSequenceNumber: number | null
+  hasMoreBefore: boolean
+  hasMoreAfter: boolean
+}
+
 export type Zap = {
   id: string
   fromUserId: string

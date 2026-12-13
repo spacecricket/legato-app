@@ -4,7 +4,7 @@ import { nextTick } from 'vue'
 import ThreadMessageContainer from '@/components/workspace/ThreadMessageContainer.vue'
 import ThreadMessageCard from '@/components/workspace/ThreadMessageCard.vue'
 import ThreadMessageComposer from '@/components/workspace/ThreadMessageComposer.vue'
-import type { ThreadMessage } from '@/types/workspace'
+import type { GetMessagesResponse, ThreadMessage } from '@/types/workspace'
 
 const mocks = vi.hoisted(() => ({
   apiFetch: vi.fn<(endpoint: string, options?: RequestInit) => Promise<unknown>>(),
@@ -91,6 +91,23 @@ function message(overrides: Partial<ThreadMessage> = {}): ThreadMessage {
   }
 }
 
+function page(
+  messages: ThreadMessage[],
+  overrides: Partial<GetMessagesResponse> = {},
+): GetMessagesResponse {
+  const sequences = messages.map((entry) => entry.sequenceNumber)
+
+  return {
+    messages,
+    lastReadSequenceNumber: null,
+    oldestSequenceNumber: sequences.length ? Math.min(...sequences) : null,
+    newestSequenceNumber: sequences.length ? Math.max(...sequences) : null,
+    hasMoreBefore: false,
+    hasMoreAfter: false,
+    ...overrides,
+  }
+}
+
 function mountContainer() {
   return mount(ThreadMessageContainer, { props: { threadId: 't1', memberIds: [] } })
 }
@@ -108,7 +125,7 @@ describe('ThreadMessageContainer', () => {
   })
 
   it('renders stored messages and ignores other threads on the socket', async () => {
-    mocks.apiFetch.mockResolvedValueOnce([message({ id: 'm1', content: 'from rest' })])
+    mocks.apiFetch.mockResolvedValueOnce(page([message({ id: 'm1', content: 'from rest' })]))
 
     const wrapper = mountContainer()
     await flushPromises()
@@ -128,7 +145,7 @@ describe('ThreadMessageContainer', () => {
   })
 
   it('renders a message once when the socket and REST both deliver it', async () => {
-    mocks.apiFetch.mockResolvedValueOnce([message({ id: 'm1' })])
+    mocks.apiFetch.mockResolvedValueOnce(page([message({ id: 'm1' })]))
 
     const wrapper = mountContainer()
     await flushPromises()
@@ -139,10 +156,100 @@ describe('ThreadMessageContainer', () => {
     expect(wrapper.findAllComponents(ThreadMessageCard)).toHaveLength(1)
   })
 
+  it('requests the first page sized to the page limit', async () => {
+    mocks.apiFetch.mockResolvedValueOnce(page([]))
+
+    mountContainer()
+    await flushPromises()
+
+    expect(mocks.apiFetch.mock.calls[0]?.[0]).toBe(
+      '/api/workspaces/w1/threads/t1/messages?limit=100',
+    )
+  })
+
+  it('loads older messages when scrolled to the top', async () => {
+    mocks.apiFetch.mockResolvedValueOnce(
+      page([message({ id: 'm5', sequenceNumber: 5 })], {
+        oldestSequenceNumber: 5,
+        newestSequenceNumber: 5,
+        hasMoreBefore: true,
+      }),
+    )
+    mocks.apiFetch.mockResolvedValueOnce(
+      page([message({ id: 'm4', content: 'older', sequenceNumber: 4 })], {
+        oldestSequenceNumber: 4,
+        newestSequenceNumber: 4,
+        hasMoreBefore: false,
+        hasMoreAfter: true,
+      }),
+    )
+
+    const wrapper = mountContainer()
+    await flushPromises()
+
+    await wrapper.get('[data-testid="message-scroller"]').trigger('scroll')
+    await flushPromises()
+
+    expect(mocks.apiFetch.mock.calls[1]?.[0]).toBe(
+      '/api/workspaces/w1/threads/t1/messages?before=5&limit=100',
+    )
+    expect(wrapper.text()).toContain('older')
+  })
+
+  it('loads newer messages when scrolled to the bottom', async () => {
+    mocks.apiFetch.mockResolvedValueOnce(
+      page([message({ id: 'm1', sequenceNumber: 1 })], {
+        oldestSequenceNumber: 1,
+        newestSequenceNumber: 1,
+        hasMoreAfter: true,
+      }),
+    )
+    mocks.apiFetch.mockResolvedValueOnce(
+      page([message({ id: 'm2', content: 'newer', sequenceNumber: 2 })], {
+        oldestSequenceNumber: 2,
+        newestSequenceNumber: 2,
+        hasMoreBefore: true,
+        hasMoreAfter: false,
+      }),
+    )
+
+    const wrapper = mountContainer()
+    await flushPromises()
+
+    await wrapper.get('[data-testid="message-scroller"]').trigger('scroll')
+    await flushPromises()
+
+    expect(mocks.apiFetch.mock.calls[1]?.[0]).toBe(
+      '/api/workspaces/w1/threads/t1/messages?after=1&limit=100',
+    )
+    expect(wrapper.text()).toContain('newer')
+  })
+
+  it('reloads when the selected thread changes', async () => {
+    mocks.apiFetch
+      .mockResolvedValueOnce(page([message({ id: 'm1', content: 'first thread' })]))
+      .mockResolvedValueOnce(
+        page([message({ id: 'm2', threadId: 't2', content: 'second thread' })]),
+      )
+
+    const wrapper = mountContainer()
+    await flushPromises()
+    expect(wrapper.text()).toContain('first thread')
+
+    await wrapper.setProps({ threadId: 't2' })
+    await flushPromises()
+
+    expect(mocks.apiFetch.mock.calls[1]?.[0]).toBe(
+      '/api/workspaces/w1/threads/t2/messages?limit=100',
+    )
+    expect(wrapper.text()).toContain('second thread')
+    expect(wrapper.text()).not.toContain('first thread')
+  })
+
   it('posts optimistically and collapses the ack into one message', async () => {
     const created = message({ id: 'm2', content: 'hi there', sequenceNumber: 1, userId: 'me' })
 
-    mocks.apiFetch.mockResolvedValueOnce([])
+    mocks.apiFetch.mockResolvedValueOnce(page([]))
     mocks.apiFetch.mockResolvedValueOnce({ ...created, messages: [created] })
 
     const wrapper = mountContainer()
@@ -166,7 +273,7 @@ describe('ThreadMessageContainer', () => {
   })
 
   it('asks the API to post to the workspace/thread in the URL', async () => {
-    mocks.apiFetch.mockResolvedValueOnce([])
+    mocks.apiFetch.mockResolvedValueOnce(page([]))
     mocks.apiFetch.mockResolvedValueOnce({ ...message(), messages: [] })
 
     const wrapper = mountContainer()
@@ -181,7 +288,7 @@ describe('ThreadMessageContainer', () => {
   })
 
   it('drops the optimistic message and shows the server error', async () => {
-    mocks.apiFetch.mockResolvedValueOnce([])
+    mocks.apiFetch.mockResolvedValueOnce(page([]))
     mocks.apiFetch.mockRejectedValueOnce(new Error("Content can't be blank"))
 
     const wrapper = mountContainer()
@@ -197,14 +304,16 @@ describe('ThreadMessageContainer', () => {
   })
 
   it('renders invitation messages as system rows', async () => {
-    mocks.apiFetch.mockResolvedValueOnce([
-      message({
-        id: 'invite',
-        kind: 'thread_invite',
-        metadata: { invitedUserId: 'joe', invitedByUserId: 'other' },
-        content: 'Other Person invited Joe Smith to this thread',
-      }),
-    ])
+    mocks.apiFetch.mockResolvedValueOnce(
+      page([
+        message({
+          id: 'invite',
+          kind: 'thread_invite',
+          metadata: { invitedUserId: 'joe', invitedByUserId: 'other' },
+          content: 'Other Person invited Joe Smith to this thread',
+        }),
+      ]),
+    )
 
     const wrapper = mountContainer()
     await flushPromises()
@@ -216,7 +325,7 @@ describe('ThreadMessageContainer', () => {
   it('unsubscribes from the shared channel on unmount', async () => {
     const unsubscribe = vi.fn<() => void>()
     mocks.onUserEvent.mockReturnValue(unsubscribe)
-    mocks.apiFetch.mockResolvedValueOnce([])
+    mocks.apiFetch.mockResolvedValueOnce(page([]))
 
     const wrapper = mountContainer()
     await flushPromises()
