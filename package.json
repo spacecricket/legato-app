@@ -19,6 +19,13 @@
   "dependencies": {
     "@lucide/vue": "^1.64.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-mention": "3.35.2",
+    "@tiptap/extensions": "3.35.2",
+    "@tiptap/markdown": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
+    "@tiptap/suggestion": "3.35.2",
+    "@tiptap/vue-3": "3.35.2",
     "@vee-validate/zod": "^4.15.1",
     "@vueuse/core": "^15.0.0",
     "class-variance-authority": "^0.7.1",

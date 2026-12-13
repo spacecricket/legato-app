@@ -59,7 +59,7 @@
     <OldThreadCover v-if="!selectedThreadId" v-model:show-inactive-threads="showInactiveThreads" />
     <div
       v-else
-      class="w-full flex-1 flex flex-col border rounded-3xl border-gray-200 p-1 m-1 mb-4 items-center align-top min-h-18"
+      class="w-full flex-1 min-h-0 flex flex-col overflow-hidden border rounded-3xl border-gray-200 p-1 m-1 mb-4 items-center align-top"
     >
       <ThreadMessageContainer :thread-id="selectedThreadId" :member-ids="selectedThreadMemberIds" />
     </div>

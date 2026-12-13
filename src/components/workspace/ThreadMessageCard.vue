@@ -19,9 +19,7 @@
         </Button>
       </div>
 
-      <div>
-        {{ message.content }}
-      </div>
+      <MarkdownContent :content="message.content" />
     </div>
   </div>
 </template>
@@ -32,6 +30,7 @@ import type { ThreadMessage } from '@/types/workspace'
 import { useUserStore } from '@/stores/user'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import MarkdownContent from '@/components/workspace/MarkdownContent.vue'
 import { Ellipsis } from '@lucide/vue'
 import { formatTimestamp } from '@/lib/utils'
 

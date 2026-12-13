@@ -144,6 +144,18 @@ describe('ThreadMessageContainer', () => {
     expect(wrapper.text()).toContain('live update')
   })
 
+  it('renders message content as markdown', async () => {
+    mocks.apiFetch.mockResolvedValueOnce(
+      page([message({ id: 'm1', content: '**bold** and *italic*' })]),
+    )
+
+    const wrapper = mountContainer()
+    await flushPromises()
+
+    expect(wrapper.find('strong').text()).toBe('bold')
+    expect(wrapper.find('em').text()).toBe('italic')
+  })
+
   it('renders a message once when the socket and REST both deliver it', async () => {
     mocks.apiFetch.mockResolvedValueOnce(page([message({ id: 'm1' })]))
 

@@ -174,8 +174,10 @@
 
   .md-content blockquote {
     margin-block: 0.5rem;
-    padding-inline-start: 0.75rem;
-    border-inline-start: 2px solid var(--border);
+    padding: 0.375rem 0.75rem;
+    border-inline-start: 3px solid var(--muted-foreground);
+    background: var(--muted);
+    border-radius: var(--radius-sm);
     color: var(--muted-foreground);
   }
 
@@ -226,5 +228,14 @@
     height: 100%;
     border: 0;
     border-radius: var(--radius-md);
+  }
+
+  /* TipTap shows this class on the first, empty paragraph. */
+  .message-composer p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: var(--muted-foreground);
+    float: left;
+    height: 0;
+    pointer-events: none;
   }
 }

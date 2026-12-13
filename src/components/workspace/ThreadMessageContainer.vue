@@ -1,5 +1,5 @@
 <template>
-  <div class="flex w-full flex-1 flex-col">
+  <div class="flex w-full flex-1 min-h-0 flex-col">
     <div
       ref="scroller"
       data-testid="message-scroller"
@@ -26,6 +26,7 @@
 
     <ThreadMessageComposer
       ref="composer"
+      class="shrink-0"
       :member-ids="memberIds"
       :sending="sending"
       :error="sendError"
