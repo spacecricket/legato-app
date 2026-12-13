@@ -123,6 +123,22 @@ describe('useSocketStore', () => {
     expect(callback).toHaveBeenCalledTimes(1)
   })
 
+  it('revives ISO date fields in user channel payloads', async () => {
+    const { store } = await connectStore()
+
+    const channel = store.joinUserChannel() as TriggerableChannel | null
+    if (!channel) throw new Error('channel was not created')
+
+    const callback = vi.fn<(payload: { updatedAt: Date }) => void>()
+    store.onUserEvent('thread', callback)
+
+    channel.trigger('thread', { id: 't1', updatedAt: '2026-01-01T00:00:00.000Z' })
+
+    const payload = callback.mock.calls[0]?.[0]
+    expect(payload?.updatedAt).toBeInstanceOf(Date)
+    expect(payload?.updatedAt.getTime()).toBe(Date.parse('2026-01-01T00:00:00.000Z'))
+  })
+
   it('does nothing before the socket connects', () => {
     const store = useSocketStore()
     const unsubscribe = store.onUserEvent('thread', vi.fn<(payload: unknown) => void>())

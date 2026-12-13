@@ -2,6 +2,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { Socket, Channel } from 'phoenix'
 import { apiFetch } from '@/api/client'
+import { reviveDates } from '@/lib/dates'
 import { useUserStore } from '@/stores/user'
 import { useWorkspaceStore } from '@/stores/workspace'
 
@@ -120,7 +121,7 @@ export const useSocketStore = defineStore('socket', () => {
     const channel = ensureUserChannel()
     if (!channel) return () => {}
 
-    const ref = channel.on(event, callback)
+    const ref = channel.on(event, (payload: Payload) => callback(reviveDates<Payload>(payload)))
 
     return () => channel.off(event, ref)
   }
