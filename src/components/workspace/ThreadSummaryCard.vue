@@ -1,5 +1,8 @@
 <template>
-  <div v-if="thread" class="flex p-2 pb-4">
+  <div
+    v-if="thread"
+    class="flex p-2 pb-4 rounded-2xl border border-transparent hover:bg-gray-50!"
+  >
     <div class="flex gap-0.5 min-w-44 items-center">
       <div
         class="*:data-[slot=avatar]:ring-background flex -space-x-2 *:data-[slot=avatar]:ring-2 pl-2"
